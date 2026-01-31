@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chatbot Elepad AI | Asistente Virtual</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Space+Grotesk:wght@300;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Outfit', 'sans-serif'] },
+                    colors: {
+                        primary: '#6366f1', // Indigo
+                        secondary: '#a855f7', // Purple
+                        dark: '#0f172a',
+                    },
+                    animation: {
+                        'bounce-slow': 'bounce 2s infinite',
+                        'fade-in-up': 'fadeInUp 0.3s ease-out forwards',
+                    },
+                    keyframes: {
+                        fadeInUp: {
+                            '0%': { opacity: '0', transform: 'translateY(10px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        
+        /* --- SCROLLBAR MODERNA Y DELGADA --- */
+        #chatMessages::-webkit-scrollbar {
+            width: 6px !important; /* Grosor moderno */
+        }
+
+        #chatMessages::-webkit-scrollbar-track {
+            background: transparent !important; /* ELIMINA EL FONDO BLANCO/GRIS */
+        }
+
+        #chatMessages::-webkit-scrollbar-thumb {
+            background: #6366f1 !important; /* Color Azul Indigo de tu marca */
+            border-radius: 10px !important;
+            border: 2px solid transparent; /* Crea un efecto de separación elegante */
+            background-clip: content-box;
+        }
+
+        /* Color en Modo Oscuro */
+        .dark #chatMessages::-webkit-scrollbar-thumb {
+            background: #a855f7 !important; /* Morado en modo oscuro */
+            background-clip: content-box;
+        }
+
+        /* Soporte para Firefox */
+        #chatMessages {
+            scrollbar-width: thin !important;
+            scrollbar-color: #6366f1 transparent !important;
+        }
+
+
+    
+        /* Scrollbar personalizado para el chat */
+        .chat-scroll::-webkit-scrollbar { width: 5px; }
+        .chat-scroll::-webkit-scrollbar-track { background: transparent; }
+        .chat-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .dark .chat-scroll::-webkit-scrollbar-thumb { background: #334155; }
+
+        /* Efecto Glass */
+        .glass-chat {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.25);
+        }
+        .dark .glass-chat {
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Animación de escritura (puntos) */
+        .typing-dot {
+            animation: typing 1.4s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        
+        @keyframes typing {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+    </style>
+</head>
+
+<body class="bg-gray-100 dark:bg-slate-900 h-screen w-full relative overflow-hidden font-sans"
+      x-data="chatLogic()">
+
+    <div class="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-4">
+        
+        <div x-show="!isOpen && unread" 
+             x-transition:enter="transition ease-out duration-300"
+             x-transition:enter-start="opacity-0 translate-y-2"
+             x-transition:enter-end="opacity-100 translate-y-0"
+             class="bg-white dark:bg-slate-800 p-3 rounded-xl shadow-xl border border-indigo-100 dark:border-slate-700 mb-2 max-w-[200px]">
+            <p class="text-xs font-bold text-slate-700 dark:text-slate-200">👋 ¡Hola! ¿Te ayudo con la Elepad?</p>
+            <div class="absolute -bottom-2 right-6 w-4 h-4 bg-white dark:bg-slate-800 transform rotate-45 border-r border-b border-indigo-100 dark:border-slate-700"></div>
+        </div>
+
+        <button @click="toggleChat()" 
+                class="group relative w-16 h-16 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-500/40 hover:scale-105 hover:shadow-indigo-500/60 transition-all duration-300 flex items-center justify-center overflow-hidden">
+            
+            <div class="absolute transition-all duration-300 transform"
+                 :class="isOpen ? 'opacity-0 rotate-90 scale-0' : 'opacity-100 rotate-0 scale-100'">
+                <i data-lucide="message-circle" class="w-8 h-8"></i>
+            </div>
+            
+            <div class="absolute transition-all duration-300 transform"
+                 :class="isOpen ? 'opacity-100 rotate-0 scale-100' : 'opacity-0 -rotate-90 scale-0'">
+                <i data-lucide="chevron-down" class="w-8 h-8"></i>
+            </div>
+
+            <span class="absolute inset-0 rounded-full bg-white opacity-0 group-hover:opacity-20 transition-opacity"></span>
+        </button>
+    </div>
+
+    <div x-show="isOpen" 
+     x-transition:enter="transition ease-out duration-300"
+     x-transition:enter-start="opacity-0 translate-y-10 scale-95"
+     x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+     x-transition:leave="transition ease-in duration-200"
+     class="fixed bottom-24 right-4 md:right-6 w-[92%] md:w-[400px] h-[500px] md:h-[550px] max-h-[80vh] md:max-h-[80vh] bg-white dark:bg-slate-950 rounded-3xl flex flex-col overflow-hidden z-40 origin-bottom-right shadow-2xl border border-gray-200 dark:border-white/10">
+     
+        <div class="bg-gradient-to-r from-slate-900 to-indigo-900 p-4 flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-3">
+                <div class="relative">
+                    <div class="w-10 h-10 bg-white/10 rounded-full flex items-center justify-center border border-white/20">
+                        <i data-lucide="bot" class="text-indigo-300 w-6 h-6"></i>
+                    </div>
+                    <div class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-slate-900 rounded-full"></div>
+                </div>
+                <div>
+                    <h3 class="text-white font-bold text-sm">Asistente Elepad</h3>
+                    <p class="text-indigo-200 text-xs flex items-center gap-1">
+                        <span class="w-1 h-1 bg-indigo-400 rounded-full animate-pulse"></span> En línea ahora
+                    </p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button @click="resetChat()" title="Reiniciar chat" class="p-2 hover:bg-white/10 rounded-full text-indigo-200 transition-colors">
+                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                </button>
+                <button @click="toggleChat()" class="p-2 hover:bg-white/10 rounded-full text-white transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="flex border-b border-gray-200 dark:border-white/5 bg-gray-50/50 dark:bg-slate-800/50 backdrop-blur-sm">
+            <button class="flex-1 py-3 text-xs font-bold text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600">Chat</button>
+            <button @click="window.location.href='#faq'; toggleChat()" class="flex-1 py-3 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors">FAQ</button>
+            <button @click="window.location.href='#comprar'; toggleChat()" class="flex-1 py-3 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors">Comprar</button>
+        </div>
+
+        <div id="chatMessages" class="flex-1 overflow-y-auto p-4 space-y-4 chat-scroll bg-transparent">
+            
+            <template x-for="(msg, index) in messages" :key="index">
+                <div class="flex w-full animate-fade-in-up" :class="msg.sender === 'user' ? 'justify-end' : 'justify-start'">
+                    
+                    <div x-show="msg.sender === 'bot'" class="w-8 h-8 rounded-full bg-indigo-100 dark:bg-slate-700 flex items-center justify-center mr-2 shrink-0">
+                        <i data-lucide="bot" class="w-4 h-4 text-indigo-600 dark:text-indigo-300"></i>
+                    </div>
+
+                    <div class="max-w-[80%] rounded-2xl p-3.5 text-sm shadow-sm relative group"
+                         :class="msg.sender === 'user' 
+                            ? 'bg-indigo-600 text-white rounded-br-none' 
+                            : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-gray-100 dark:border-slate-700 rounded-bl-none'">
+                        
+                        <div x-html="msg.text"></div>
+                        
+                        <span class="text-[10px] opacity-50 mt-1 block text-right" 
+                              :class="msg.sender === 'user' ? 'text-indigo-100' : 'text-slate-400'">
+                            <span x-text="msg.time"></span>
+                        </span>
+                    </div>
+                </div>
+            </template>
+
+            <div x-show="isTyping" class="flex justify-start animate-fade-in-up">
+                <div class="w-8 h-8 rounded-full bg-indigo-100 dark:bg-slate-700 flex items-center justify-center mr-2">
+                    <i data-lucide="more-horizontal" class="w-4 h-4 text-indigo-600"></i>
+                </div>
+                <div class="bg-white dark:bg-slate-800 p-3 rounded-2xl rounded-bl-none border border-gray-100 dark:border-slate-700 flex gap-1 items-center h-10">
+                    <div class="w-2 h-2 bg-indigo-400 rounded-full typing-dot"></div>
+                    <div class="w-2 h-2 bg-indigo-400 rounded-full typing-dot"></div>
+                    <div class="w-2 h-2 bg-indigo-400 rounded-full typing-dot"></div>
+                </div>
+            </div>
+
+            <div id="scrollAnchor" class="h-1"></div>
+        </div>
+
+        <div class="p-4 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-t border-gray-100 dark:border-white/5">
+            
+            <div x-show="!showInput" class="grid grid-cols-2 gap-2">
+    <template x-for="option in currentOptions" :key="option.id">
+        <button @click="handleOption(option)" 
+                class="text-[10px] md:text-xs font-bold px-2.5 rounded-xl border border-indigo-100 dark:border-slate-700 
+                       bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 
+                       text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 
+                       transition-all duration-200 flex items-center gap-2 shadow-sm hover:shadow-md 
+                       h-11 w-full text-left">
+            <i :data-lucide="option.icon" class="w-3.5 h-3.5 md:w-4 md:h-4 opacity-70 shrink-0"></i>
+            <span x-text="option.label" class="leading-none truncate"></span>
+        </button>
+    </template>
+</div>
+            
+            <div x-show="currentOptions.length === 0" class="text-center">
+                <button @click="resetChat()" class="text-xs text-indigo-500 hover:underline">Volver al menú principal</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('alpine:init', () => {
+            Alpine.data('chatLogic', () => ({
+                isOpen: false,
+                unread: true,
+                isTyping: false,
+                showInput: false,
+                messages: [],
+                
+                // Definición de Menús y Lógica
+                menuTree: {
+                    main: [
+                        { id: 'specs', label: 'Especificaciones', icon: 'cpu', next: 'specs_detail' },
+                        { id: 'games', label: 'Juegos Compatibles', icon: 'gamepad-2', next: 'games_list' },
+                        { id: 'buy', label: 'Precio y Compra', icon: 'shopping-cart', next: 'buy_info' },
+                        { id: 'support', label: 'Ayuda / Soporte', icon: 'help-circle', next: 'support_options' }
+                    ],
+                    specs_detail: [
+                        { id: 'screen', label: 'Pantalla', icon: 'monitor', action: 'show_screen' },
+                        { id: 'power', label: 'Potencia/RAM', icon: 'zap', action: 'show_power' },
+                        { id: 'battery', label: 'Batería', icon: 'battery', action: 'show_battery' },
+                        { id: 'back', label: 'Volver al inicio', icon: 'arrow-left', next: 'main' }
+                    ],
+                    games_list: [
+                        { id: 'emulation', label: 'Emuladores', icon: 'save', action: 'show_emu' },
+                        { id: 'android', label: 'Juegos Android', icon: 'smartphone', action: 'show_android' },
+                        { id: 'cloud', label: 'Cloud Gaming', icon: 'cloud', action: 'show_cloud' },
+                        { id: 'back', label: 'Volver', icon: 'arrow-left', next: 'main' }
+                    ],
+                    support_options: [
+                        { id: 'warranty', label: 'Garantía', icon: 'shield-check', action: 'show_warranty' },
+                        { id: 'shipping', label: 'Envíos', icon: 'truck', action: 'show_shipping' },
+                        { id: 'contact', label: 'Hablar con Humano', icon: 'user', action: 'contact_human' },
+                        { id: 'back', label: 'Volver', icon: 'arrow-left', next: 'main' }
+                    ]
+                },
+                
+                currentOptions: [],
+
+                init() {
+                    // Cargar iconos iniciales
+                    setTimeout(() => lucide.createIcons(), 100);
+                    // Mensaje de bienvenida inicial
+                    this.addBotMessage("¡Hola Gamer! 🎮 Soy el asistente virtual de <strong>Elepad</strong>. ¿En qué puedo ayudarte hoy?");
+                    this.currentOptions = this.menuTree.main;
+                },
+
+                toggleChat() {
+                    this.isOpen = !this.isOpen;
+                    if(this.isOpen) {
+                        this.unread = false;
+                        this.scrollToBottom();
+                        // Refrescar iconos al abrir por si acaso
+                        setTimeout(() => lucide.createIcons(), 50);
+                    }
+                },
+
+                // Añadir mensaje del BOT
+                addBotMessage(text, delay = 600) {
+                    this.isTyping = true;
+                    this.scrollToBottom();
+                    
+                    setTimeout(() => {
+                        this.isTyping = false;
+                        this.messages.push({
+                            text: text,
+                            sender: 'bot',
+                            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                        });
+                        this.scrollToBottom();
+                        // Refrescar iconos dentro de mensajes si hubiera
+                        this.$nextTick(() => lucide.createIcons());
+                    }, delay);
+                },
+
+                // Añadir mensaje del USUARIO
+                addUserMessage(text) {
+                    this.messages.push({
+                        text: text,
+                        sender: 'user',
+                        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                    });
+                    this.scrollToBottom();
+                },
+
+                // Manejar clics en opciones
+                handleOption(option) {
+                    // 1. Mostrar lo que el usuario eligió
+                    this.addUserMessage(option.label);
+
+                    // 2. Lógica de navegación
+                    if (option.next) {
+                        // Navegar a submenú
+                        this.currentOptions = []; // Limpiar momentáneamente
+                        setTimeout(() => {
+                            if(option.id === 'buy') {
+                                this.addBotMessage("La <strong>Elepad 2024</strong> es una bestia parda. <br><br>💎 Precio: <strong>$299 USD</strong> (Aprox)<br>📦 Envío: Global.<br><br>¿Deseas ir al checkout?");
+                                this.currentOptions = [
+                                    { id: 'go_checkout', label: 'Sí, Comprar ahora', icon: 'credit-card', action: 'go_buy' },
+                                    { id: 'back', label: 'Ver más cosas', icon: 'arrow-left', next: 'main' }
+                                ];
+                            } else {
+                                this.addBotMessage(`Aquí tienes información sobre ${option.label}. Selecciona un detalle:`);
+                                this.currentOptions = this.menuTree[option.next];
+                            }
+                            // Re-renderizar iconos de los nuevos botones
+                            this.$nextTick(() => lucide.createIcons());
+                        }, 800);
+                    } 
+                    else if (option.action) {
+                        // Ejecutar acción específica (Respuestas finales)
+                        this.currentOptions = []; // Ocultar opciones mientras "piensa"
+                        this.executeAction(option.action);
+                    }
+                },
+
+                executeAction(actionKey) {
+                    let response = "";
+                    let nextMenu = this.menuTree.main; // Por defecto vuelve al main, o se queda en submenu
+
+                    switch(actionKey) {
+                        // SPECS
+                        case 'show_screen':
+                            response = "La pantalla es una joya: <strong>8 pulgadas IPS</strong> con resolución 2K (2048 x 1536). Perfecta para ver cada píxel de tus juegos retro y modernos. 🖥️";
+                            nextMenu = this.menuTree.specs_detail;
+                            break;
+                        case 'show_power':
+                            response = "Montamos un chip <strong>Rockchip RK3588S</strong> (Octa-core) con <strong>8GB de RAM</strong> LPDDR4. Es potencia suficiente para mover God of War 2 a 60fps estable. 🚀";
+                            nextMenu = this.menuTree.specs_detail;
+                            break;
+                        case 'show_battery':
+                            response = "Batería masiva de <strong>10,000 mAh</strong>. Te da entre 4 a 12 horas de juego continuo, dependiendo de la exigencia del emulador. 🔋";
+                            nextMenu = this.menuTree.specs_detail;
+                            break;
+
+                        // JUEGOS
+                        case 'show_emu':
+                            response = "Soporta nativamente: PS2, GameCube, Wii, 3DS, PSP, PS1, N64, Dreamcast y todo lo retro hacia atrás (SNES, GBA, MAME). 🕹️";
+                            nextMenu = this.menuTree.games_list;
+                            break;
+                        case 'show_android':
+                            response = "Al tener Android 12, corres Genshin Impact, Call of Duty Mobile, Fortnite, Minecraft y cualquier app de la Play Store. 📱";
+                            nextMenu = this.menuTree.games_list;
+                            break;
+                        case 'show_cloud':
+                            response = "¡Sí! Es compatible con <strong>Xbox Game Pass, GeForce Now y Steam Link</strong>. Juega títulos de PC AAA en tu mano vía WiFi 5G. ☁️";
+                            nextMenu = this.menuTree.games_list;
+                            break;
+
+                        // SOPORTE / COMPRA
+                        case 'show_warranty':
+                            response = "Tienes 12 meses de garantía directa contra defectos de fábrica. Estamos tan seguros de la calidad que cubrimos los sticks Hall Effect de por vida. 🛡️";
+                            nextMenu = this.menuTree.support_options;
+                            break;
+                        case 'show_shipping':
+                            response = "Enviamos en 24-48h hábiles. El empaque es reforzado para que llegue impecable a tus manos. 📦";
+                            nextMenu = this.menuTree.support_options;
+                            break;
+                        case 'contact_human':
+                            response = "Entendido. Puedes escribirnos directo a WhatsApp o Correo. Te redirigiré...";
+                            setTimeout(() => window.open('https://wa.me/584162779279', '_blank'), 2000);
+                            nextMenu = this.menuTree.main;
+                            break;
+                        case 'go_buy':
+                            response = "¡Excelente elección! Redirigiendo a la sección de compra segura...";
+                            setTimeout(() => {
+                                window.location.href = '#comprar';
+                                this.isOpen = false; // Cerrar chat al ir a comprar
+                            }, 1500);
+                            nextMenu = this.menuTree.main;
+                            break;
+                        
+                        default:
+                            response = "Esa opción está en desarrollo. 🛠️";
+                    }
+
+                    this.addBotMessage(response);
+                    
+                    // Restaurar menú después de responder
+                    setTimeout(() => {
+                        this.currentOptions = nextMenu;
+                        this.$nextTick(() => lucide.createIcons());
+                    }, 1500);
+                },
+
+                resetChat() {
+                    this.messages = [];
+                    this.addBotMessage("Chat reiniciado. ¿En qué más puedo ayudarte?");
+                    this.currentOptions = this.menuTree.main;
+                    this.$nextTick(() => lucide.createIcons());
+                },
+
+                scrollToBottom() {
+                    this.$nextTick(() => {
+                        const container = document.getElementById('chatMessages');
+                        const anchor = document.getElementById('scrollAnchor');
+                        if(anchor) anchor.scrollIntoView({ behavior: 'smooth' });
+                    });
+                }
+            }))
+        })
+    </script>
+</body>
+</html>
