@@ -288,9 +288,9 @@
 
     <header class="relative h-screen flex items-center justify-center overflow-hidden" id="inicio">
         <div class="absolute inset-0 z-0 bg-black" x-data="{ activeSlide: 0, slides: [
-            'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?q=80&w=2070&auto=format&fit=crop', 
-            'https://images.unsplash.com/photo-1552820728-8b83bb6b773f?q=80&w=2070&auto=format&fit=crop', 
-            'https://images.unsplash.com/photo-1592840496073-1bb74c7bdd07?q=80&w=2070&auto=format&fit=crop'
+            'https://images.unsplash.com/photo-1552820728-8b83bb6b773f?q=80&w=2070&auto=format&fit=crop',
+            'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?q=80&w=2070&auto=format&fit=crop',  
+            'https://images.unsplash.com/photo-1612287230202-1ff1d85d1bdf?q=80&w=2071&auto=format&fit=crop'
         ] }" x-init="setInterval(() => { activeSlide = (activeSlide + 1) % slides.length }, 5000)">
             
             <template x-for="(slide, index) in slides" :key="index">
